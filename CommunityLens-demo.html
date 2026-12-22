@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CommunityLens · GitHub CLI issue comparison</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#182e30;background:#f3f6f4;font:15px/1.5 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:850px;margin:auto;padding:clamp(14px,4vw,36px)}
+header,.between,.legend,.barrow,.figures{display:flex;align-items:center;gap:12px}
+header,.between{justify-content:space-between;flex-wrap:wrap}
+.brand{font-size:18px;letter-spacing:-.6px;font-weight:750;display:flex;align-items:center;gap:9px}
+.mark{width:23px;height:23px;border:3px solid #087765;border-radius:50%;box-shadow:inset 0 0 0 3px white;background:#087765}
+small,footer,.legend{font-size:12px;color:#506461}
+.tag{font:600 11px ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase;color:#075d50}
+h1{font-size:clamp(23px,4.6vw,34px);line-height:1.15;letter-spacing:-1px;margin:24px 0 5px}
+p{margin:5px 0 12px}
+.panel{background:white;border:1px solid #d6e2db;border-radius:16px;padding:clamp(14px,3vw,24px);margin:18px 0 12px}
+label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer}
+input{accent-color:#087765;width:18px;height:18px}
+.figures{gap:24px;flex-wrap:wrap;margin:18px 0}
+.figures b{display:block;font-size:25px;letter-spacing:-.6px;line-height:1.2}
+.barrow{margin:12px 0;font-size:13px;font-weight:650}
+.barrow span{min-width:70px}
+.barrow b{min-width:20px;text-align:right}
+.track{flex:1;display:flex;height:26px;background:#f2f5f3;border-radius:5px;overflow:hidden}
+.bug{background:#057363}.other{background:#9dcfc1}.flag{background:repeating-linear-gradient(125deg,#f9d49e,#f9d49e 4px,#eab875 4px,#eab875 6px)}
+.legend{flex-wrap:wrap;gap:6px 15px;margin:15px 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+#insight{background:#edf6f2;border-radius:9px;padding:13px 15px;margin:16px 0 0;font-size:14px}
+select{font:inherit;color:inherit;background:white;border:1px solid #b9c8bf;border-radius:7px;padding:5px 8px;font-size:13px;max-width:100%}
+#links{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+a{font:13px ui-monospace,monospace;color:#075c50;text-decoration:none;padding:6px 8px;background:#fff;border:1px solid #cdded7;border-radius:6px}
+a:hover,a:focus{background:#dff2eb;text-decoration:underline}
+footer{margin-top:18px;border-top:1px solid #d6e2db;padding-top:12px}
+@media(max-width:430px){.figures{gap:13px}.figures b{font-size:20px}.figures small{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><i class="mark"></i>CommunityLens</div><span class="tag">Research prototype</span></header>
+<h1>Did issue volume really double?</h1>
+<small>GitHub CLI · cli/cli · May 1–14, 2026 UTC · 52 issues</small>
+<section class="panel">
+<div class="between"><strong>Issues opened by week</strong><label><input type="checkbox" id="filter">Exclude suspected spam</label></div>
+<div aria-live="polite">
+<div class="figures"><div><small>Issue volume</small><b id="volume"></b></div><div><small>Bug reports</small><b id="bugs"></b></div><div><small>Bug share</small><b id="share"></b></div></div>
+<div id="bars"></div>
+<div class="legend"><span><i class="bug"></i>Bug label</span><span><i class="other"></i>Other issues</span><span id="flagkey"><i class="flag"></i>Suspected spam</span></div>
+<p id="insight"></p>
+</div>
+</section>
+<div class="between"><strong id="count">Evidence</strong><select aria-label="Select evidence" id="subset"><option value="bug">Bug reports</option><option value="flagged">Suspected spam · all flags</option><option value="kept">All included issues</option></select></div>
+<div id="links"></div>
+<footer>Fixed snapshot from December 22, 2026. Labels reflect the retrieval date and may have changed since. A flag indicates suspected spam. Issue counts measure reports, not unique people or confirmed defects. Links open the original GitHub issues. This demo makes no live API or MCP calls.</footer>
+</main>
+<script>
+const weeks=[{"all":[13329,13330,13333,13334,13335,13338,13339,13342,13343,13345,13350,13352,13354,13356,13357,13358,13360],"flagged":[],"bug":[13338,13354]},{"all":[13368,13369,13370,13371,13372,13373,13374,13375,13376,13377,13378,13379,13380,13382,13388,13392,13394,13395,13398,13399,13401,13402,13404,13405,13406,13407,13408,13410,13419,13422,13424,13429,13431,13432,13433],"flagged":[13371,13373,13374,13375,13376,13377,13378,13379,13382,13395,13404,13405,13406,13407,13408,13422,13424,13431],"bug":[13370,13372,13398,13399,13401,13402,13429,13432]}];
+const get=id=>document.getElementById(id);
+const days=['May 1–7','May 8–14'];
+const max=Math.max(...weeks.map(w=>w.all.length));
+function render(){
+ const hide=get('filter').checked;
+ const data=weeks.map(w=>{
+  const kept=w.all.filter(i=>!hide||!w.flagged.includes(i));
+  const bug=kept.filter(i=>w.bug.includes(i));
+  const flagged=w.flagged;
+  const n=kept.length,b=bug.length,f=hide?0:flagged.length;
+  return {kept,bug,flagged,n,b,f,share:(100*b/n).toFixed(1)+'%'};
+ });
+ const [a,b]=data;
+ const delta=Math.round(100*(b.n-a.n)/a.n);
+ get('volume').textContent=(delta>0?'+':'')+delta+'%';
+ get('bugs').textContent=a.b+' → '+b.b;
+ get('share').textContent=a.share+' → '+b.share;
+ get('bars').innerHTML=data.map((row,i)=>'<div class="barrow"><span>'+days[i]+'</span><div class="track">'+['bug','other','flag'].map((key,j)=>'<div class="'+key+'" style="width:'+(100*[row.b,row.n-row.b-row.f,row.f][j]/max)+'%"></div>').join('')+'</div><b>'+row.n+'</b></div>').join('');
+ get('flagkey').hidden=hide;
+ get('insight').textContent=hide?'Removing the 18 flagged issues leaves 17 reports in each week. The bug count still rises from 2 to 8. Review those eight reports before drawing conclusions about product quality.':'Issue volume rose by 18. All 18 suspected-spam flags fall in week two. Exclude them to see which change remains.';
+ const key=get('subset').value;
+ const ids=data.flatMap(w=>w[key]);
+ get('count').textContent='Source issues · '+ids.length;
+ get('links').innerHTML=ids.map(id=>'<a target="_blank" rel="noopener noreferrer" href="https://github.com/cli/cli/issues/'+id+'">#'+id+'</a>').join('');
+}
+get('filter').onchange=get('subset').onchange=render;
+render();
+</script>
+</body>
+</html>
